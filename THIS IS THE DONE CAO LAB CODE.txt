@@ -1,0 +1,909 @@
+.model small
+.stack 100h
+.data
+    m_user  db 0Dh,0Ah,"Enter Admin Username: $"
+    m_pass  db 0Dh,0Ah,"Enter Admin Password: $"
+    m_fail  db 0Dh,0Ah,"Authentication Failed! Access Denied.$"
+    
+    u_admin db "admin"
+    p_admin db "1234"
+    
+    u_buf   db 10, 0, 10 dup(0)
+    p_buf   db 10, 0, 10 dup(0)
+
+    m_main db 0Dh,0Ah,"================================="
+           db 0Dh,0Ah,"    STUDENT MANAGEMENT SYSTEM    "
+           db 0Dh,0Ah,"================================="
+           db 0Dh,0Ah,"1. Add Student"
+           db 0Dh,0Ah,"2. View All Students"
+           db 0Dh,0Ah,"3. Search Student"
+           db 0Dh,0Ah,"4. Update Student"
+           db 0Dh,0Ah,"5. Delete Student"
+           db 0Dh,0Ah,"6. Count Total Students"
+           db 0Dh,0Ah,"7. Check Fee Status"
+           db 0Dh,0Ah,"8. Update Fee Status"
+           db 0Dh,0Ah,"9. View Class Statistics"
+           db 0Dh,0Ah,"10. View Students Sorted by ID"
+           db 0Dh,0Ah,"11. Clear Database"
+           db 0Dh,0Ah,"12. Find Highest/Lowest Grades"
+           db 0Dh,0Ah,"13. Exit"
+           db 0Dh,0Ah,"---------------------------------"
+           db 0Dh,0Ah,"Enter choice (1-13): $"
+    
+    t_add   db 0Dh,0Ah,"--- ADD NEW STUDENT ---$"
+    t_view  db 0Dh,0Ah,"--- VIEW ALL STUDENTS ---$"
+    t_srch  db 0Dh,0Ah,"--- SEARCH STUDENT ---$"
+    t_upd   db 0Dh,0Ah,"--- UPDATE STUDENT GRADE ---$"
+    t_del   db 0Dh,0Ah,"--- DELETE STUDENT ---$"
+    t_cnt   db 0Dh,0Ah,"--- TOTAL STUDENT COUNT ---$"
+    t_feec  db 0Dh,0Ah,"--- FEE STATUS CHECK ---$"
+    t_feeu  db 0Dh,0Ah,"--- UPDATE FEE STATUS ---$"
+    t_stat  db 0Dh,0Ah,"--- CLASS STATISTICS ---$"
+    t_sort  db 0Dh,0Ah,"--- STUDENTS SORTED BY ID ---$"
+    t_clr   db 0Dh,0Ah,"--- CLEAR DATABASE ---$"
+    t_hlg   db 0Dh,0Ah,"--- HIGHEST AND LOWEST GRADES ---$"
+    
+    h_view  db 0Dh,0Ah,"---------------------------------------"
+            db 0Dh,0Ah,"ID      NAME            GRADE   FEE"
+            db 0Dh,0Ah,"---------------------------------------$"
+    
+    p_id    db 0Dh,0Ah,"Enter 2-Digit ID (01-99): $"
+    p_name  db 0Dh,0Ah,"Enter Name (max 8 chars): $"
+    p_grade db 0Dh,0Ah,"Enter Grade (A/B/C/D/F): $"
+    p_fee   db 0Dh,0Ah,"Enter Fee Status (P=Paid / U=Unpaid): $"
+    
+    m_full  db 0Dh,0Ah,"Database full!$"
+    m_add   db 0Dh,0Ah,"Student added successfully!$"
+    m_nf    db 0Dh,0Ah,"Student not found!$"
+    m_del   db 0Dh,0Ah,"Student deleted successfully!$"
+    m_upd   db 0Dh,0Ah,"Student updated successfully!$"
+    m_total db 0Dh,0Ah,"Total Students: $"
+    m_paid  db 0Dh,0Ah,"Paid: $"
+    m_unpd  db 0Dh,0Ah," Unpaid: $"
+    m_aslt  db 0Dh,0Ah,"Active Slots: $"
+    m_clr   db 0Dh,0Ah,"Database cleared completely!$"
+    m_high  db 0Dh,0Ah,"Highest Grade: $"
+    m_low   db 0Dh,0Ah,"Lowest Grade: $"
+    m_goodbye db 0Dh,0Ah,"Good Bye!$"
+    
+    s_id    db 40 dup(0)
+    s_name  db 160 dup(' ')
+    s_grade db 20 dup(' ')
+    s_fee   db 20 dup(' ')
+    s_valid db 20 dup(0)
+    
+    count   dw 0
+    temp_id db 0,0
+    buf_n   db 9, 0, 9 dup(0)
+    choice  db 0
+    t_idx   dw 0
+    
+    p_list  db 20 dup(0)
+    p_cnt   dw 0
+
+.code
+main proc
+    mov ax, @data
+    mov ds, ax
+
+    lea dx, m_user
+    mov ah, 09h
+    int 21h
+    lea dx, u_buf
+    mov ah, 0Ah
+    int 21h
+    
+    lea dx, m_pass
+    mov ah, 09h
+    int 21h
+    lea dx, p_buf
+    mov ah, 0Ah
+    int 21h
+    
+    mov al, u_buf[1]
+    cmp al, 5
+    jne login_wrong
+    mov cx, 5
+    mov si, 0
+u_chk:
+    mov al, u_buf[si+2]
+    cmp al, u_admin[si]
+    jne login_wrong
+    inc si
+    loop u_chk
+    
+    mov al, p_buf[1]
+    cmp al, 4
+    jne login_wrong
+    mov cx, 4
+    mov si, 0
+p_chk:
+    mov al, p_buf[si+2]
+    cmp al, p_admin[si]
+    jne login_wrong
+    inc si
+    loop p_chk
+    jmp menu_loop
+
+login_wrong:
+    lea dx, m_fail
+    mov ah, 09h
+    int 21h
+    jmp f_exit
+
+menu_loop:
+    lea dx, m_main
+    mov ah, 09h
+    int 21h
+
+    call read_num
+    mov choice, al
+    
+    cmp choice, 1
+    je j_add
+    cmp choice, 2
+    je j_view
+    cmp choice, 3
+    je j_search
+    cmp choice, 4
+    je j_update
+    cmp choice, 5
+    je j_delete
+    cmp choice, 6
+    je j_count
+    cmp choice, 7
+    je j_feechk
+    cmp choice, 8
+    je j_feeupd
+    cmp choice, 9
+    je j_stats
+    cmp choice, 10
+    je j_sort
+    cmp choice, 11
+    je j_clear
+    cmp choice, 12
+    je j_hlgrade
+    cmp choice, 13
+    je j_exit
+    jmp menu_loop
+
+j_add:     jmp f_add
+j_view:    jmp f_view
+j_search:  jmp f_search
+j_update:  jmp f_update
+j_delete:  jmp f_delete
+j_count:   jmp f_count
+j_feechk:  jmp f_feechk
+j_feeupd:  jmp f_feeupd
+j_stats:   jmp f_stats
+j_sort:    jmp f_sort
+j_clear:   jmp f_clear
+j_hlgrade: jmp f_hlgrade
+j_exit:    jmp f_exit
+
+f_add:
+    lea dx, t_add
+    mov ah, 09h
+    int 21h
+
+    cmp count, 20
+    jb slot_ok
+    jmp add_full
+slot_ok:
+    mov cx, 20
+    mov si, 0
+find_slot:
+    cmp s_valid[si], 0
+    je slot_found
+    inc si
+    loop find_slot
+    jmp add_full
+
+slot_found:
+    mov t_idx, si
+    
+    lea dx, p_id
+    mov ah, 09h
+    int 21h
+    
+    mov ah, 01h
+    int 21h
+    mov bl, al
+    mov ah, 01h
+    int 21h
+    mov bh, al
+    
+    mov di, t_idx
+    add di, di
+    mov s_id[di], bl
+    mov s_id[di+1], bh
+    
+    lea dx, p_name
+    mov ah, 09h
+    int 21h
+    
+    lea dx, buf_n
+    mov ah, 0Ah
+    int 21h
+    
+    mov ax, t_idx
+    add ax, ax
+    add ax, ax
+    add ax, ax
+    mov bx, ax
+    
+    mov si, 0
+    mov cl, buf_n[1]
+    mov ch, 0
+    jcxz name_blank
+name_copy:
+    mov dl, buf_n[si+2]
+    mov s_name[bx+si], dl
+    inc si
+    loop name_copy
+name_blank:
+    cmp si, 8
+    jae name_done
+    mov s_name[bx+si], ' '
+    inc si
+    jmp name_blank
+name_done:
+
+    lea dx, p_grade
+    mov ah, 09h
+    int 21h
+    mov ah, 01h
+    int 21h
+    mov di, t_idx
+    mov s_grade[di], al
+    
+    lea dx, p_fee
+    mov ah, 09h
+    int 21h
+    mov ah, 01h
+    int 21h
+    mov di, t_idx
+    mov s_fee[di], al
+    
+    mov di, t_idx
+    mov s_valid[di], 1
+    inc count
+    
+    lea dx, m_add
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+add_full:
+    lea dx, m_full
+    mov ah, 09h
+    int 21h
+j_menu:
+    jmp menu_loop
+
+f_view:
+    lea dx, t_view
+    mov ah, 09h
+    int 21h
+    
+    cmp count, 0
+    jne view_has_data
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+view_has_data:
+    lea dx, h_view
+    mov ah, 09h
+    int 21h
+    
+    mov cx, 20
+    mov si, 0
+view_loop:
+    push cx
+    cmp s_valid[si], 1
+    jne view_next
+    
+    mov t_idx, si
+    push si
+    call print_student
+    pop si
+view_next:
+    inc si
+    pop cx
+    loop view_loop
+    jmp j_menu
+
+f_search:
+    lea dx, t_srch
+    mov ah, 09h
+    int 21h
+    
+    call get_search_id
+    call find_student
+    cmp ax, -1
+    je search_nf
+    
+    mov t_idx, ax
+    lea dx, h_view
+    mov ah, 09h
+    int 21h
+    
+    call print_student
+    jmp j_menu
+search_nf:
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+f_update:
+    lea dx, t_upd
+    mov ah, 09h
+    int 21h
+    
+    call get_search_id
+    call find_student
+    cmp ax, -1
+    je upd_nf
+    
+    mov t_idx, ax
+    lea dx, p_grade
+    mov ah, 09h
+    int 21h
+    mov ah, 01h
+    int 21h
+    mov di, t_idx
+    mov s_grade[di], al
+    
+    lea dx, m_upd
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+upd_nf:
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+f_delete:
+    lea dx, t_del
+    mov ah, 09h
+    int 21h
+    
+    call get_search_id
+    call find_student
+    cmp ax, -1
+    je del_nf
+    
+    mov di, ax
+    mov s_valid[di], 0
+    dec count
+    lea dx, m_del
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+del_nf:
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+f_count:
+    lea dx, t_cnt
+    mov ah, 09h
+    int 21h
+    
+    lea dx, m_total
+    mov ah, 09h
+    int 21h
+    mov ax, count
+    call print_num
+    jmp j_menu
+
+f_feechk:
+    lea dx, t_feec
+    mov ah, 09h
+    int 21h
+    
+    call get_search_id
+    call find_student
+    cmp ax, -1
+    je feechk_nf
+    
+    mov di, ax
+    mov dl, 0Dh
+    mov ah, 02h
+    int 21h
+    mov dl, 0Ah
+    int 21h
+    
+    mov dl, s_fee[di]
+    mov ah, 02h
+    int 21h
+    jmp j_menu
+feechk_nf:
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+f_feeupd:
+    lea dx, t_feeu
+    mov ah, 09h
+    int 21h
+    
+    call get_search_id
+    call find_student
+    cmp ax, -1
+    je feeupd_nf
+    
+    mov t_idx, ax
+    lea dx, p_fee
+    mov ah, 09h
+    int 21h
+    mov ah, 01h
+    int 21h
+    mov di, t_idx
+    mov s_fee[di], al
+    
+    lea dx, m_upd
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+feeupd_nf:
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+    jmp j_menu
+
+f_stats:
+    lea dx, t_stat
+    mov ah, 09h
+    int 21h
+    
+    lea dx, m_aslt
+    mov ah, 09h
+    int 21h
+    mov ax, count
+    call print_num
+    
+    mov cx, 20
+    mov si, 0
+    mov bx, 0
+    mov dx, 0
+stat_loop:
+    cmp s_valid[si], 1
+    jne stat_next
+    cmp s_fee[si], 'P'
+    je stat_p
+    cmp s_fee[si], 'p'
+    je stat_p
+    inc dx
+    jmp stat_next
+stat_p:
+    inc bx
+stat_next:
+    inc si
+    loop stat_loop
+    
+    push dx
+    lea dx, m_paid
+    mov ah, 09h
+    int 21h
+    mov ax, bx
+    call print_num
+    
+    lea dx, m_unpd
+    mov ah, 09h
+    int 21h
+    pop ax
+    call print_num
+    jmp j_menu
+
+f_sort:
+    lea dx, t_sort
+    mov ah, 09h
+    int 21h
+    
+    mov p_cnt, 0
+    mov cx, 20
+    mov si, 0
+build_plist:
+    cmp s_valid[si], 1
+    jne skip_plist
+    mov di, p_cnt
+    mov ax, si
+    mov p_list[di], al
+    inc p_cnt
+skip_plist:
+    inc si
+    loop build_plist
+
+    cmp p_cnt, 1
+    jbe disp_sorted
+
+    mov cx, p_cnt
+    dec cx
+outer_sort:
+    push cx
+    mov si, 0
+inner_sort:
+    mov di, si
+    inc di
+    
+    mov al, p_list[si]
+    mov ah, 0
+    add ax, ax
+    mov bx, ax
+    mov dx, word ptr s_id[bx]
+    
+    mov al, p_list[di]
+    mov ah, 0
+    add ax, ax
+    mov bx, ax
+    mov ax, word ptr s_id[bx]
+    
+    cmp dx, ax
+    jbe no_swap
+
+swap_nodes:
+    mov al, p_list[si]
+    mov ah, p_list[di]
+    mov p_list[si], ah
+    mov p_list[di], al
+
+no_swap:
+    inc si
+    cmp si, cx
+    jb inner_sort
+    
+    pop cx
+    loop outer_sort
+
+disp_sorted:
+    lea dx, h_view
+    mov ah, 09h
+    int 21h
+
+    mov cx, p_cnt
+    jcxz no_sorted_data
+
+    mov si, 0
+disp_sort_loop:
+    push cx
+    mov al, p_list[si]
+    mov ah, 0
+    mov t_idx, ax
+    push si
+    call print_student
+    pop si
+    inc si
+    pop cx
+    loop disp_sort_loop
+
+no_sorted_data:
+    jmp j_menu
+
+f_clear:
+    lea dx, t_clr
+    mov ah, 09h
+    int 21h
+
+    mov cx, 20
+    mov si, 0
+
+clr_loop:
+    mov s_valid[si], 0
+
+    inc si
+    loop clr_loop
+
+    mov count, 0
+
+    lea dx, m_clr
+    mov ah, 09h
+    int 21h
+
+    jmp j_menu
+
+f_hlgrade:
+    lea dx, t_hlg
+    mov ah, 09h
+    int 21h
+
+    cmp count, 0
+    je hl_empty
+
+    mov cx, 20
+    mov si, 0
+find_first:
+    cmp s_valid[si], 1
+    je init_grades
+    inc si
+    loop find_first
+    
+init_grades:
+    mov al, s_grade[si]
+    mov bh, al
+    mov bl, al
+    
+    mov cx, 20
+    mov si, 0
+
+hl_loop:
+    cmp s_valid[si], 1
+    jne hl_next
+
+    mov al, s_grade[si]
+
+    cmp al, bh
+    jae check_low
+    mov bh, al
+
+check_low:
+    cmp al, bl
+    jbe hl_next
+    mov bl, al
+
+hl_next:
+    inc si
+    loop hl_loop
+
+    mov dl, 0Dh
+    mov ah, 02h
+    int 21h
+    mov dl, 0Ah
+    int 21h
+
+    lea dx, m_high
+    mov ah, 09h
+    int 21h
+
+    mov dl, bh
+    mov ah, 02h
+    int 21h
+
+    mov dl, 0Dh
+    mov ah, 02h
+    int 21h
+    mov dl, 0Ah
+    int 21h
+
+    lea dx, m_low
+    mov ah, 09h
+    int 21h
+
+    mov dl, bl
+    mov ah, 02h
+    int 21h
+
+    jmp j_menu
+
+hl_empty:
+    lea dx, m_nf
+    mov ah, 09h
+    int 21h
+
+    jmp j_menu
+
+f_exit:
+    lea dx, m_goodbye
+    mov ah, 09h
+    int 21h
+    
+    mov ah, 4Ch
+    int 21h
+
+main endp
+
+read_num proc
+
+mov bx, 0
+
+r_loop:
+mov ah, 01h
+int 21h
+
+cmp al, 13
+je r_done
+
+cmp al, '0'
+jb r_loop
+
+cmp al, '9'
+ja r_loop
+
+sub al, '0'
+
+mov cl, al
+mov ch, 0
+
+mov ax, bx
+mov dx, 10
+
+mul dx
+
+add ax, cx
+mov bx, ax
+
+jmp r_loop
+
+r_done:
+mov ax, bx
+ret
+
+read_num endp
+
+print_num proc
+
+mov cx, 0
+mov bx, 10
+
+p_div:
+mov dx, 0
+div bx
+
+push dx
+inc cx
+
+cmp ax, 0
+jne p_div
+
+p_disp:
+pop dx
+
+add dl, '0'
+
+mov ah, 02h
+int 21h
+
+loop p_disp
+
+ret
+
+print_num endp
+
+get_search_id proc
+
+lea dx, p_id
+mov ah, 09h
+int 21h
+
+mov ah, 01h
+int 21h
+
+mov temp_id, al
+mov ah, 01h
+int 21h
+mov temp_id[1], al
+
+ret
+
+get_search_id endp
+
+find_student proc
+
+mov cx, 20
+mov si, 0
+
+f_stud_loop:
+cmp s_valid[si], 1
+jne f_stud_next
+
+mov di, si
+add di, di
+
+mov al, s_id[di]
+cmp al, temp_id
+jne f_stud_next
+
+mov al, s_id[di+1]
+cmp al, temp_id[1]
+je f_stud_found
+
+f_stud_next:
+inc si
+loop f_stud_loop
+
+mov ax, -1
+ret
+
+f_stud_found:
+mov ax, si
+ret
+
+find_student endp
+
+print_student proc
+
+push ax
+push bx
+push cx
+push dx
+push si
+push di
+
+mov dl, 0Dh
+mov ah, 02h
+int 21h
+
+mov dl, 0Ah
+int 21h
+
+mov di, t_idx
+add di, di
+
+mov dl, s_id[di]
+mov ah, 02h
+int 21h
+
+mov dl, s_id[di+1]
+int 21h
+
+mov dl, ' '
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+
+mov ax, t_idx
+add ax, ax
+add ax, ax
+add ax, ax
+
+mov bx, ax
+
+mov cx, 8
+mov si, 0
+
+p_name_l:
+mov dl, byte ptr s_name[bx+si]
+
+mov ah, 02h
+int 21h
+
+inc si
+loop p_name_l
+
+mov dl, ' '
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+
+mov di, t_idx
+
+mov dl, s_grade[di]
+int 21h
+
+mov dl, ' '
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+int 21h
+
+mov dl, s_fee[di]
+int 21h
+
+pop di
+pop si
+pop dx
+pop cx
+pop bx
+pop ax
+
+ret
+
+print_student endp
+
+end main
